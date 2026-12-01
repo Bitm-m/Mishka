@@ -116,10 +116,29 @@ jobs:
         run: ./gradlew :app:downloadGeoFiles
 
       - name: Build Debug APK
-        run: ./gradlew "-Pmihomo.version=${MIHOMO_VERSION}" :app:assembleDebug
+        run: |
+          set -o pipefail
+          ./gradlew "-Pmihomo.version=${MIHOMO_VERSION}" :app:assembleDebug 2>&1 | tee build-debug-apk.log
 
       - name: Build Release APK
-        run: ./gradlew "-Pmihomo.version=${MIHOMO_VERSION}" :app:assembleRelease
+        run: |
+          set -o pipefail
+          ./gradlew "-Pmihomo.version=${MIHOMO_VERSION}" :app:assembleRelease 2>&1 | tee build-release-apk.log
+
+      - name: Summarize build failure
+        if: failure()
+        run: |
+          {
+            echo "## Gradle failure log tail"
+            for f in build-debug-apk.log build-release-apk.log; do
+              if [ -s "$f" ]; then
+                echo "### $f (last 400 lines)"
+                '```'
+                tail -n 400 "$f"
+                '```'
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Debug APK (arm64-v8a)
         uses: actions/upload-artifact@v7
