@@ -135,12 +135,22 @@ jobs:
             for f in download-geo.log build-debug-apk.log build-release-apk.log; do
               if [ -s "$f" ]; then
                 echo "### $f (last 400 lines)"
-                '```'
+                echo
+                echo '```text'
                 tail -n 400 "$f"
-                '```'
+                echo '```'
+                echo
               fi
             done
           } >> "$GITHUB_STEP_SUMMARY"
+          # 关键错误行同时写成 annotation（可经 API 稳定读取）
+          for f in download-geo.log build-debug-apk.log build-release-apk.log; do
+            [ -s "$f" ] || continue
+            grep -E "e: (file:)?|error: |FAILURE: Build failed|What went wrong|Caused by|Execution failed for task|responded HTTP|is only .* bytes" "$f" | tail -n 40 | while IFS= read -r line; do
+              printf '::error::%s: %s\n' "$f" "${line:0:400}"
+            done
+          done
+          exit 1
 
       - name: Upload Debug APK (arm64-v8a)
         uses: actions/upload-artifact@v7
