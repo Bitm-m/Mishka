@@ -35,7 +35,7 @@ fun LazyListScope.quickEntriesSection(
     item(key = "quick_entries") {
         Column(
             modifier = Modifier
-                .padding(horizontal = 12.dp)
+                .padding(LocalHomeCardHorizontalPadding.current)
                 .padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -92,6 +92,78 @@ fun LazyListScope.quickEntriesSection(
                 )
                 Spacer(modifier = Modifier.weight(1f))
             }
+        }
+    }
+}
+
+@Composable
+internal fun QuickEntriesContent(
+    isRunning: Boolean,
+    onNavigateLog: () -> Unit = {},
+    onNavigateProvider: () -> Unit = {},
+    onNavigateConnection: () -> Unit = {},
+    onNavigateDnsQuery: () -> Unit = {},
+    onNavigatePanel: () -> Unit = {},
+) {
+    SmallTitle(text = stringResource(R.string.home_tools))
+    Column(
+        modifier = Modifier
+            .padding(LocalHomeCardHorizontalPadding.current)
+            .padding(bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            QuickEntryCard(
+                modifier = Modifier.weight(1f),
+                title = stringResource(R.string.home_providers),
+                subtitle = stringResource(R.string.home_providers_subtitle),
+                isRunning = isRunning,
+                onClick = onNavigateProvider,
+            )
+            QuickEntryCard(
+                modifier = Modifier.weight(1f),
+                title = stringResource(R.string.home_connections),
+                subtitle = stringResource(R.string.home_connections_subtitle),
+                isRunning = isRunning,
+                onClick = onNavigateConnection,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            QuickEntryCard(
+                modifier = Modifier.weight(1f),
+                title = stringResource(R.string.home_logs),
+                subtitle = stringResource(R.string.home_logs_subtitle),
+                isRunning = isRunning,
+                onClick = onNavigateLog,
+            )
+            QuickEntryCard(
+                modifier = Modifier.weight(1f),
+                title = stringResource(R.string.home_dns),
+                subtitle = stringResource(R.string.home_dns_subtitle),
+                isRunning = isRunning,
+                onClick = onNavigateDnsQuery,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // 外部面板是纯前端页面，不读 app 的状态，代理没起也能开（只是拿不到数据），
+            // 故不跟其它入口一起受 isRunning 门控
+            QuickEntryCard(
+                modifier = Modifier.weight(1f),
+                title = stringResource(R.string.home_panel),
+                subtitle = stringResource(R.string.home_panel_subtitle),
+                isRunning = true,
+                onClick = onNavigatePanel,
+            )
+            Spacer(modifier = Modifier.weight(1f))
         }
     }
 }

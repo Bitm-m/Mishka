@@ -121,7 +121,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.mishka.ui.util.horizontalCutoutPadding
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
+import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.MoreCircle
 import top.yukonga.miuix.kmp.icon.extended.Pin
@@ -1027,7 +1027,7 @@ private fun ProxyGroupHeader(
                 }
             } else {
                 Image(
-                    imageVector = MiuixIcons.Basic.ArrowRight,
+                    imageVector = MiuixIcons.Forward,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
                     colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantSummary),
@@ -1043,7 +1043,7 @@ private fun ProxyGroupHeader(
             Spacer(Modifier.width(8.dp))
             val layoutDirection = LocalLayoutDirection.current
             Image(
-                imageVector = MiuixIcons.Basic.ArrowRight,
+                imageVector = MiuixIcons.Forward,
                 contentDescription = null,
                 modifier = Modifier
                     .size(15.dp)
@@ -1266,7 +1266,7 @@ private fun ProxyGroupGridCard(
                     Spacer(Modifier.width(4.dp))
                 } else {
                     Image(
-                        imageVector = MiuixIcons.Basic.ArrowRight,
+                        imageVector = MiuixIcons.Forward,
                         contentDescription = null,
                         modifier = Modifier.size(13.dp),
                         colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantSummary),

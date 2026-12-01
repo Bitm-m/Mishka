@@ -66,8 +66,11 @@ jobs:
             echo "/go.work.sum"
           } >> .git/info/exclude
           git config submodule.mihomo.ignore all
-          SHA="$(git -C mihomo rev-parse --short=8 HEAD)"
-          echo "MIHOMO_VERSION=alpha-smart-${SHA}-with-at" >> "$GITHUB_ENV"
+          # 对齐 jieluojun/mihomo 官方命名（androidarm64.yml: alpha-smart-$(git rev-parse --short HEAD)-ebpf）。
+          # constant/version.go init() 会在运行时剥掉 -with-at 并补 -zero，因此这里直接写最终态
+          # -ebpf-zero：主页停止态（BuildConfig fallback）与运行态（REST /version）显示完全一致。
+          SHA="$(git -C mihomo rev-parse --short HEAD)"
+          echo "MIHOMO_VERSION=alpha-smart-${SHA}-ebpf-zero" >> "$GITHUB_ENV"
 
       - name: Decode Android signing key
         env:
@@ -113,13 +116,44 @@ jobs:
           fi
 
       - name: Download GeoIP files
-        run: ./gradlew :app:downloadGeoFiles
+        run: |
+          set -o pipefail
+          ./gradlew :app:downloadGeoFiles 2>&1 | tee download-geo.log
 
       - name: Build Debug APK
-        run: ./gradlew "-Pmihomo.version=${MIHOMO_VERSION}" :app:assembleDebug
+        run: |
+          set -o pipefail
+          ./gradlew "-Pmihomo.version=${MIHOMO_VERSION}" :app:assembleDebug 2>&1 | tee build-debug-apk.log
 
       - name: Build Release APK
-        run: ./gradlew "-Pmihomo.version=${MIHOMO_VERSION}" :app:assembleRelease
+        run: |
+          set -o pipefail
+          ./gradlew "-Pmihomo.version=${MIHOMO_VERSION}" :app:assembleRelease 2>&1 | tee build-release-apk.log
+
+      - name: Summarize build failure
+        if: failure()
+        run: |
+          {
+            echo "## Gradle failure log tail"
+            for f in download-geo.log build-debug-apk.log build-release-apk.log; do
+              if [ -s "$f" ]; then
+                echo "### $f (last 400 lines)"
+                echo
+                echo '```text'
+                tail -n 400 "$f"
+                echo '```'
+                echo
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          # 关键错误行同时写成 annotation（可经 API 稳定读取）
+          for f in download-geo.log build-debug-apk.log build-release-apk.log; do
+            [ -s "$f" ] || continue
+            grep -E "e: (file:)?|error: |FAILURE: Build failed|What went wrong|Caused by|Execution failed for task|responded HTTP|is only .* bytes" "$f" | tail -n 40 | while IFS= read -r line; do
+              printf '::error::%s: %s\n' "$f" "${line:0:400}"
+            done
+          done
+          exit 1
 
       - name: Upload Debug APK (arm64-v8a)
         uses: actions/upload-artifact@v7
