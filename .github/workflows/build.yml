@@ -66,8 +66,11 @@ jobs:
             echo "/go.work.sum"
           } >> .git/info/exclude
           git config submodule.mihomo.ignore all
-          SHA="$(git -C mihomo rev-parse --short=8 HEAD)"
-          echo "MIHOMO_VERSION=alpha-smart-${SHA}-with-at" >> "$GITHUB_ENV"
+          # 对齐 jieluojun/mihomo 官方命名（androidarm64.yml: alpha-smart-$(git rev-parse --short HEAD)-ebpf）。
+          # constant/version.go init() 会在运行时剥掉 -with-at 并补 -zero，因此这里直接写最终态
+          # -ebpf-zero：主页停止态（BuildConfig fallback）与运行态（REST /version）显示完全一致。
+          SHA="$(git -C mihomo rev-parse --short HEAD)"
+          echo "MIHOMO_VERSION=alpha-smart-${SHA}-ebpf-zero" >> "$GITHUB_ENV"
 
       - name: Decode Android signing key
         env:
