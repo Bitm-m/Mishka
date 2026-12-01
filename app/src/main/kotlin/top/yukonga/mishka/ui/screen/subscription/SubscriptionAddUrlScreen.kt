@@ -1,8 +1,6 @@
 package top.yukonga.mishka.ui.screen.subscription
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,15 +9,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,6 +25,7 @@ import top.yukonga.mishka.R
 import top.yukonga.mishka.ui.component.AdaptiveTopAppBar
 import top.yukonga.mishka.ui.component.verticalScrollbar
 import top.yukonga.mishka.ui.component.BackNavigationIcon
+import top.yukonga.mishka.ui.component.HintCard
 import top.yukonga.mishka.ui.component.blur.BlurredBar
 import top.yukonga.mishka.ui.component.blur.PageBackdropBox
 import top.yukonga.mishka.ui.component.blur.rememberBlurBackdrop
@@ -35,7 +34,6 @@ import top.yukonga.mishka.ui.util.horizontalCutoutPadding
 import top.yukonga.mishka.viewmodel.SubscriptionViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -43,10 +41,12 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+private val DigitsOnlyTransformation = InputTransformation {
+    if (asCharSequence().any { !it.isDigit() }) revertAllChanges()
+}
 
 /**
  * URL 导入配置页面
@@ -62,13 +62,13 @@ fun SubscriptionAddUrlScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = MiuixScrollBehavior()
-    var inputName by remember { mutableStateOf(initialName) }
-    var inputUrl by remember { mutableStateOf(initialUrl) }
-    var userAgent by remember { mutableStateOf("") }
-    var ageSecretKey by remember { mutableStateOf("") }
-    var intervalMinutes by remember {
-        mutableStateOf(if (initialIntervalMinutes > 0) initialIntervalMinutes.toString() else "")
-    }
+    val nameState = rememberTextFieldState(initialText = initialName)
+    val urlState = rememberTextFieldState(initialText = initialUrl)
+    val userAgentState = rememberTextFieldState()
+    val ageSecretKeyState = rememberTextFieldState()
+    val intervalState = rememberTextFieldState(
+        initialText = if (initialIntervalMinutes > 0) initialIntervalMinutes.toString() else "",
+    )
 
     val backdrop = rememberBlurBackdrop()
     val blurActive = backdrop != null
@@ -101,37 +101,17 @@ fun SubscriptionAddUrlScreen(
                 ),
             ) {
                 item(key = "hint") {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .padding(top = 12.dp, bottom = 6.dp),
-                        insideMargin = PaddingValues(16.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Info,
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                            Text(
-                                text = stringResource(R.string.subscription_url_hint),
-                                fontSize = 14.sp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        }
-                    }
+                    HintCard(
+                        text = stringResource(R.string.subscription_url_hint),
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
                 }
                 item(key = "name_title") {
                     SmallTitle(text = stringResource(R.string.subscription_name))
                 }
                 item(key = "name_field") {
                     TextField(
-                        value = inputName,
-                        onValueChange = { inputName = it },
+                        state = nameState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -145,8 +125,7 @@ fun SubscriptionAddUrlScreen(
                 }
                 item(key = "url_field") {
                     TextField(
-                        value = inputUrl,
-                        onValueChange = { inputUrl = it },
+                        state = urlState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -160,8 +139,7 @@ fun SubscriptionAddUrlScreen(
                 }
                 item(key = "user_agent_field") {
                     TextField(
-                        value = userAgent,
-                        onValueChange = { userAgent = it },
+                        state = userAgentState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -175,8 +153,7 @@ fun SubscriptionAddUrlScreen(
                 }
                 item(key = "age_secret_key_field") {
                     TextField(
-                        value = ageSecretKey,
-                        onValueChange = { ageSecretKey = it },
+                        state = ageSecretKeyState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -188,8 +165,9 @@ fun SubscriptionAddUrlScreen(
                 item(key = "interval_field") {
                     SmallTitle(text = stringResource(R.string.subscription_auto_update))
                     TextField(
-                        value = intervalMinutes,
-                        onValueChange = { intervalMinutes = it.filter { c -> c.isDigit() } },
+                        state = intervalState,
+                        inputTransformation = DigitsOnlyTransformation,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         label = stringResource(R.string.subscription_auto_update_placeholder),
                         useLabelAsPlaceholder = true,
                         modifier = Modifier
@@ -202,17 +180,17 @@ fun SubscriptionAddUrlScreen(
                     TextButton(
                         text = stringResource(R.string.common_save),
                         onClick = {
-                            val intervalMs = (intervalMinutes.toLongOrNull() ?: 0) * 60000
+                            val intervalMs = (intervalState.text.toString().toLongOrNull() ?: 0) * 60000
                             viewModel.addSubscription(
-                                name = inputName.trim(),
-                                url = inputUrl,
+                                name = nameState.text.toString().trim(),
+                                url = urlState.text.toString(),
                                 interval = intervalMs,
-                                userAgent = userAgent.trim(),
-                                ageSecretKey = ageSecretKey.trim(),
+                                userAgent = userAgentState.text.toString().trim(),
+                                ageSecretKey = ageSecretKeyState.text.toString().trim(),
                                 onComplete = onSaved,
                             )
                         },
-                        enabled = inputUrl.isNotBlank() && !uiState.isLoading,
+                        enabled = urlState.text.isNotBlank() && !uiState.isLoading,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)

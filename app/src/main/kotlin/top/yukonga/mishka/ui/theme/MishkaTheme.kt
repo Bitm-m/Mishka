@@ -1,12 +1,16 @@
 package top.yukonga.mishka.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import top.yukonga.mishka.ui.component.blur.LocalBlurEnabled
 import top.yukonga.mishka.ui.component.blur.LocalTopBarBlurStyle
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -84,7 +88,12 @@ fun MishkaTheme(
             LocalTopBarBlurStyle provides themeConfig.topBarBlurStyle,
             LocalContentColor provides MiuixTheme.colorScheme.onBackground,
         ) {
-            content()
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val containerSize = IntSize(constraints.maxWidth, constraints.maxHeight)
+                CompositionLocalProvider(LocalContainerSize provides containerSize) {
+                    content()
+                }
+            }
         }
     }
 }

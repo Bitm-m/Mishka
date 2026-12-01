@@ -17,6 +17,7 @@ plugins {
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     baselineProfile(projects.baselineprofile)
+    ksp(libs.androidx.room3.compiler)
     implementation(platform(libs.koin.bom))
     implementation(libs.bundles.koin)
     implementation(libs.bundles.androidx.lifecycle)
@@ -33,7 +34,8 @@ dependencies {
     implementation(libs.hiddenapibypass)
     implementation(libs.quickie.bundled)
     implementation(libs.scripta.editor)
-    ksp(libs.androidx.room3.compiler)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    debugImplementation(libs.androidx.compose.ui.tooling)
 }
 
 room3 {
@@ -74,6 +76,7 @@ android {
         }
         debug {
             if (keystoreFile != null) signingConfig = signingConfigs.getByName("release")
+            applicationIdSuffix = ".debug"
         }
     }
     buildFeatures {
@@ -91,6 +94,7 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
     defaultConfig {
+        buildConfigField("String", "MIHOMO_VERSION", "\"${providers.gradleProperty("mihomo.version").orElse("dev").get()}\"")
         applicationId = ProjectConfig.PACKAGE_NAME
         minSdk = ProjectConfig.Android.MIN_SDK
         targetSdk = ProjectConfig.Android.TARGET_SDK

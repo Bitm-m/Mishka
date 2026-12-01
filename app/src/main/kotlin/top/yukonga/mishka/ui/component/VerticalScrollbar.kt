@@ -3,6 +3,7 @@ package top.yukonga.mishka.ui.component
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -102,6 +103,64 @@ fun Modifier.verticalScrollbar(
         if (contentHeight <= viewportHeight) return@drawWithContent
         val first = visibleItems.first()
         val scrolled = (first.index * averageItemHeight - first.offset).coerceAtLeast(0f)
+        val verticalInset = 4.dp.toPx()
+        val trackHeight = (viewportHeight - verticalInset * 2).coerceAtLeast(0f)
+        if (trackHeight <= 0f) return@drawWithContent
+        val thumbHeight = max(trackHeight * viewportHeight / contentHeight, 36.dp.toPx())
+            .coerceAtMost(trackHeight)
+        val maxScroll = contentHeight - viewportHeight
+        val progress = if (maxScroll <= 0f) 0f else (scrolled / maxScroll).coerceIn(0f, 1f)
+        val thumbTop = verticalInset + (trackHeight - thumbHeight) * progress
+        val barWidth = width.toPx()
+        val x = size.width - barWidth - inset.toPx()
+        val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
+        drawRoundRect(
+            color = trackColor,
+            topLeft = Offset(x, verticalInset),
+            size = Size(barWidth, trackHeight),
+            cornerRadius = radius,
+        )
+        drawRoundRect(
+            color = thumbColor,
+            topLeft = Offset(x, thumbTop),
+            size = Size(barWidth, thumbHeight),
+            cornerRadius = radius,
+        )
+    }
+}
+
+
+/** [LazyGridState] 版：与 [LazyListState] 版同一算法，按可见网格项的平均高度估算总高度。 */
+@Composable
+fun Modifier.verticalScrollbar(
+    state: LazyGridState,
+    width: Dp = 3.dp,
+    inset: Dp = 2.dp,
+): Modifier {
+    val trackColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.14f)
+    val thumbColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.55f)
+    return drawWithContent {
+        drawContent()
+        val layoutInfo = state.layoutInfo
+        val visibleItems = layoutInfo.visibleItemsInfo
+        if (visibleItems.isEmpty() || layoutInfo.totalItemsCount <= 0) return@drawWithContent
+        val viewportHeight = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).toFloat()
+        if (viewportHeight <= 0f) return@drawWithContent
+        val visibleHeight = visibleItems.sumOf { it.size.height }.toFloat()
+        if (visibleHeight <= 0f) return@drawWithContent
+        val lines = layoutInfo.visibleItemsInfo.map { it.row }.distinct().size.coerceAtLeast(1)
+        val averageLineHeight = visibleHeight / lines
+        if (averageLineHeight <= 0f) return@drawWithContent
+        // 网格总行数按「总项数 / 可见列数」向上取整估算
+        val totalLines = visibleItems.first().let {
+            val columns = visibleItems.groupBy { item -> item.row }.maxOfOrNull { group -> group.value.size } ?: 1
+            (layoutInfo.totalItemsCount + columns - 1) / columns
+        }
+        if (totalLines <= 0) return@drawWithContent
+        val contentHeight = averageLineHeight * totalLines
+        if (contentHeight <= viewportHeight) return@drawWithContent
+        val first = visibleItems.first()
+        val scrolled = (first.row * averageLineHeight - first.offset.y).coerceAtLeast(0f)
         val verticalInset = 4.dp.toPx()
         val trackHeight = (viewportHeight - verticalInset * 2).coerceAtLeast(0f)
         if (trackHeight <= 0f) return@drawWithContent
