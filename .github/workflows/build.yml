@@ -113,7 +113,9 @@ jobs:
           fi
 
       - name: Download GeoIP files
-        run: ./gradlew :app:downloadGeoFiles
+        run: |
+          set -o pipefail
+          ./gradlew :app:downloadGeoFiles 2>&1 | tee download-geo.log
 
       - name: Build Debug APK
         run: |
@@ -130,7 +132,7 @@ jobs:
         run: |
           {
             echo "## Gradle failure log tail"
-            for f in build-debug-apk.log build-release-apk.log; do
+            for f in download-geo.log build-debug-apk.log build-release-apk.log; do
               if [ -s "$f" ]; then
                 echo "### $f (last 400 lines)"
                 '```'

@@ -170,33 +170,52 @@ abstract class DownloadGeoFilesTask : DefaultTask() {
         sources.get().forEach { (downloadUrl, fileName) ->
             val target = File(dir, fileName)
             val partial = File(dir, "$fileName.part")
-            val connection = (URI(downloadUrl).toURL().openConnection() as HttpURLConnection).apply {
-                connectTimeout = HTTP_TIMEOUT_MS
-                readTimeout = HTTP_TIMEOUT_MS
-            }
-            try {
-                val status = connection.responseCode
-                check(status == HttpURLConnection.HTTP_OK) { "$downloadUrl responded HTTP $status" }
-                connection.inputStream.use {
-                    Files.copy(it, partial.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            // release `latest` 标签偶发限流/瞬时错误（HTTP 非 200 或 HTML 伪装），带退避重试兜底
+            var lastError: Throwable? = null
+            repeat(DOWNLOAD_ATTEMPTS) { attempt ->
+                try {
+                    val connection = (URI(downloadUrl).toURL().openConnection() as HttpURLConnection).apply {
+                        connectTimeout = HTTP_TIMEOUT_MS
+                        readTimeout = HTTP_TIMEOUT_MS
+                    }
+                    try {
+                        val status = connection.responseCode
+                        check(status == HttpURLConnection.HTTP_OK) { "$downloadUrl responded HTTP $status" }
+                        connection.inputStream.use {
+                            Files.copy(it, partial.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                        }
+                    } finally {
+                        connection.disconnect()
+                    }
+                    // 校验文件体积下限，防止 404/限流 HTML 伪装成数据文件落盘
+                    val size = partial.length()
+                    if (size < MIN_FILE_BYTES) {
+                        partial.delete()
+                        error("$fileName is only $size bytes, expected a data file (bad URL or rate limited?)")
+                    }
+                    Files.move(partial.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                    logger.lifecycle("$fileName downloaded to $target ($size bytes, attempt ${attempt + 1})")
+                    lastError = null
+                    return@repeat
+                } catch (t: Throwable) {
+                    lastError = t
+                    partial.delete()
+                    if (attempt < DOWNLOAD_ATTEMPTS - 1) {
+                        val backoffMs = RETRY_BACKOFF_MS * (attempt + 1)
+                        logger.warn("$fileName download attempt ${attempt + 1} failed (${t.message}); retrying in ${backoffMs / 1000}s")
+                        Thread.sleep(backoffMs)
+                    }
                 }
-            } finally {
-                connection.disconnect()
             }
-            // 校验文件体积下限，防止 404/限流 HTML 伪装成数据文件落盘
-            val size = partial.length()
-            if (size < MIN_FILE_BYTES) {
-                partial.delete()
-                error("$fileName is only $size bytes, expected a data file (bad URL or rate limited?)")
-            }
-            Files.move(partial.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            logger.lifecycle("$fileName downloaded to $target ($size bytes)")
+            lastError?.let { throw it }
         }
     }
 
     private companion object {
         const val HTTP_TIMEOUT_MS = 30_000
         const val MIN_FILE_BYTES = 512 * 1024L
+        const val DOWNLOAD_ATTEMPTS = 4
+        const val RETRY_BACKOFF_MS = 5_000L
     }
 }
 
