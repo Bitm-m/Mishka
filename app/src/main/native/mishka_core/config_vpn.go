@@ -239,7 +239,7 @@ func compileRaw(data []byte, override json.RawMessage, dir string) (*config.RawC
 	// 订阅 TUN 只参与 YAML 解码；实际接口参数由 VPN 会话提供。
 	r.Tun = config.RawTun{Stack: C.TunMips}
 	r.RedirPort, r.TProxyPort, r.RoutingMark, r.ExternalControllerRoutingMark, r.DNS.ListenRoutingMark = 0, 0, 0, 0, 0
-	r.Interface, r.DNS.Listen, r.ShadowSocksConfig, r.VmessConfig = "", "", "", ""
+	r.Interface = ""
 	r.Listeners = slices.DeleteFunc(r.Listeners, func(listener map[string]any) bool {
 		switch listener["type"] {
 		case "tun", "tproxy", "redir":
@@ -253,7 +253,7 @@ func compileRaw(data []byte, override json.RawMessage, dir string) (*config.RawC
 		}
 		return false
 	})
-	r.IPTables.Enable, r.NTP.WriteToSystem, r.TuicServer.Enable = false, false, false
+	r.IPTables.Enable, r.NTP.WriteToSystem = false, false
 	r.ExternalController, r.ExternalControllerTLS, r.ExternalControllerUnix, r.ExternalControllerPipe = "", "", "", ""
 	r.ExternalDohServer = ""
 	// 本地面板由宿主统一提供（订阅/override 里的 external-ui 一律忽略）：
