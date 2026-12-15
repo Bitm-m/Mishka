@@ -47,7 +47,16 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf mihomo
-          git clone --depth=1 --single-branch --branch Alpha https://github.com/jieluojun/mihomo.git mihomo
+          # 内核以 submodule 指针钉住（gitlink 与 patches/mihomo 在同一个提交里演进），
+          # 构建不跟随 fork Alpha 的 tip 移动——否则 fork 侧任意 push 都会让针对旧 tip
+          # 制作的补丁栈失效（"patch does not apply"）。升级内核的流程：本地把补丁栈
+          # rebase 到新 tip（ktest 验证）+ bump submodule 指针，同一提交推上来。
+          KERNEL_SHA="$(git ls-tree HEAD mihomo | awk '{print $3}')"
+          echo "Pinned kernel commit: $KERNEL_SHA"
+          git init mihomo
+          git -C mihomo remote add origin https://github.com/jieluojun/mihomo.git
+          git -C mihomo fetch --depth=1 origin "$KERNEL_SHA" || git -C mihomo fetch --depth=512 origin Alpha
+          git -C mihomo checkout --detach "$KERNEL_SHA"
           for p in "$PWD"/patches/mihomo/[0-9]*.patch; do
             echo "Applying $(basename "$p") ..."
             git -C mihomo apply "$p" || git -C mihomo apply --3way "$p"
