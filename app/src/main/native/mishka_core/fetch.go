@@ -347,31 +347,13 @@ func dispositionFileName(header string) string {
 	return strings.TrimSpace(name)
 }
 
-// subscription-userinfo 头格式：upload=xxx;download=yyy;total=zzz;expire=aaa
 func parseUserinfo(header string, result *FetchResult) {
 	if header == "" {
 		return
 	}
-	for _, segment := range strings.Split(header, ";") {
-		kv := strings.SplitN(strings.TrimSpace(segment), "=", 2)
-		if len(kv) != 2 {
-			continue
-		}
-		v, err := strconv.ParseInt(kv[1], 10, 64)
-		if err != nil {
-			continue
-		}
-		switch strings.ToLower(kv[0]) {
-		case "upload":
-			result.Upload = v
-		case "download":
-			result.Download = v
-		case "total":
-			result.Total = v
-		case "expire":
-			result.Expire = v
-		}
-	}
+	info := proxyProvider.NewSubscriptionInfo(header)
+	result.Upload, result.Download = info.Upload, info.Download
+	result.Total, result.Expire = info.Total, info.Expire
 }
 
 // Paths have already passed compileRaw's confinement and reserved-name checks.
@@ -491,8 +473,15 @@ func prefetchProviders(ctx context.Context, token int32, cfg *config.Config, use
 			continue
 		}
 		// 回环地址的 provider 同样在进程内可达（本地转换服务 / 测试服务器），照常预取。
-		if !refresh && p.validateFile(p.vehicle.Path()) == nil {
-			continue
+		if !refresh || p.bundle != nil {
+			if p.validateFile(dest) == nil {
+				if !refresh {
+					continue
+				}
+			} else if p.bundle != nil && p.validateBundle() == nil {
+				// 由内核在首次加载时解包；校验不复制规则文件，也不替代已有缓存的主动刷新。
+				continue
+			}
 		}
 		downloads = append(downloads, p)
 	}
@@ -588,16 +577,15 @@ func (p *profileProvider) validateFallback() error {
 	}
 	// 远程规则集预下载失败且没有缓存时，留给内核启动时加载；仍校验收到的候选内容。
 	var failure *remoteDownloadError
-	deferMissing := !p.proxy && p.vehicle.Type() == P.HTTP && errors.As(p.downloadErr, &failure) && errors.Is(err, os.ErrNotExist)
+	if !p.proxy && p.vehicle.Type() == P.HTTP && errors.As(p.downloadErr, &failure) && errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	if p.bundle != nil {
 		bundleErr := p.validateBundle()
-		if bundleErr == nil || deferMissing && errors.Is(bundleErr, os.ErrNotExist) {
+		if bundleErr == nil {
 			return nil
 		}
 		return errors.Join(err, bundleErr)
-	}
-	if deferMissing {
-		return nil
 	}
 	return err
 }
