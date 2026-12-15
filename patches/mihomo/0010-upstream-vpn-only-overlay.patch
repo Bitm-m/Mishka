@@ -1,5 +1,5 @@
 diff --git a/adapter/adapter.go b/adapter/adapter.go
-index 7a109cc9..e99d3687 100644
+index 894b0b6b..55551d16 100644
 --- a/adapter/adapter.go
 +++ b/adapter/adapter.go
 @@ -5,38 +5,30 @@ import (
@@ -247,10 +247,10 @@ index 3b0f630f..ba9710e0 100644
  			addTestUrlToProviders(PDs, groupOption.URL, expectedStatus, groupOption.Filter, uint(groupOption.Interval))
  		}
 diff --git a/adapter/outboundgroup/smart.go b/adapter/outboundgroup/smart.go
-index 0cf239dc..c8b7eb5b 100644
+index 80002785..d4e605bb 100644
 --- a/adapter/outboundgroup/smart.go
 +++ b/adapter/outboundgroup/smart.go
-@@ -1176,7 +1176,7 @@ func (s *Smart) getASNCode(metadata *C.Metadata) string {
+@@ -1217,7 +1217,7 @@ func (s *Smart) getASNCode(metadata *C.Metadata) string {
  			ip = metadata.DstIP
  		}
  
@@ -605,20 +605,6 @@ index 835b7401..7ed9b8ad 100644
  				pd.subscriptionInfo.Store(NewSubscriptionInfo(subscriptionInfo))
  			}
  		})
-diff --git a/component/age/age.go b/component/age/age.go
-index 60334dbb..e304ca4d 100644
---- a/component/age/age.go
-+++ b/component/age/age.go
-@@ -89,6 +89,9 @@ func DecryptBytes(data []byte, secretKeys ...string) ([]byte, error) {
- 	}
- 	var identities []age.Identity
- 	for _, secretKey := range secretKeys {
-+		if secretKey == "" { // e.g. a proxy-provider without its own age-secret-key
-+			continue // the empty key must be skipped so the global secret keys are still used.
-+		}
- 		identity, err := parseIdentities(secretKey)
- 		if err != nil {
- 			return nil, err
 diff --git a/component/geodata/init.go b/component/geodata/init.go
 index 7b878442..6212acad 100644
 --- a/component/geodata/init.go
@@ -2333,10 +2319,10 @@ index 00000000..e8a85ac6
 +	}()
 +}
 diff --git a/config/config.go b/config/config.go
-index dcbbc2ac..10d11ddb 100644
+index 17b3ba26..8f9a8d0a 100644
 --- a/config/config.go
 +++ b/config/config.go
-@@ -675,6 +675,10 @@ func UnmarshalRawConfig(buf []byte) (*RawConfig, error) {
+@@ -677,6 +677,10 @@ func UnmarshalRawConfig(buf []byte) (*RawConfig, error) {
  }
  
  func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
@@ -2347,7 +2333,7 @@ index dcbbc2ac..10d11ddb 100644
  	config := &Config{}
  	log.Infoln("Start initial configuration in progress") //Segment finished in xxm
  	startTime := time.Now()
-@@ -801,6 +805,12 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
+@@ -803,6 +807,12 @@ func ParseRawConfig(rawCfg *RawConfig) (*Config, error) {
  		return nil, err
  	}
  
@@ -2360,7 +2346,7 @@ index dcbbc2ac..10d11ddb 100644
  	elapsedTime := time.Since(startTime) / time.Millisecond                     // duration in ms
  	log.Infoln("Initial configuration complete, total time: %dms", elapsedTime) //Segment finished in xxm
  
-@@ -1028,7 +1038,7 @@ func parseProxies(cfg *RawConfig) (proxies map[string]C.Proxy, providersMap map[
+@@ -1030,7 +1040,7 @@ func parseProxies(cfg *RawConfig) (proxies map[string]C.Proxy, providersMap map[
  		}
  		ps = append(ps, proxies[v])
  	}
@@ -2369,7 +2355,7 @@ index dcbbc2ac..10d11ddb 100644
  	pd, _ := provider.NewCompatibleProvider(provider.ReservedName, ps, hc)
  	providersMap[provider.ReservedName] = pd
  
-@@ -1081,7 +1091,7 @@ func parseRuleProviders(cfg *RawConfig) (ruleProviders map[string]P.RuleProvider
+@@ -1083,7 +1093,7 @@ func parseRuleProviders(cfg *RawConfig) (ruleProviders map[string]P.RuleProvider
  	for name, mapping := range cfg.RuleProvider {
  		rp, err := RP.ParseRuleProvider(name, mapping, R.ParseRule, RB.MakeBundleFile)
  		if err != nil {
@@ -4446,7 +4432,7 @@ index b1efe028..35fca020 100644
  }
  
 diff --git a/constant/path.go b/constant/path.go
-index 0c0906a9..f912cb50 100644
+index 0c0906a9..13bded28 100644
 --- a/constant/path.go
 +++ b/constant/path.go
 @@ -9,7 +9,6 @@ import (
@@ -4515,7 +4501,7 @@ index 0c0906a9..f912cb50 100644
  func (p *path) ErrNotSafePath(path string) error {
  	return ErrNotSafePath{Path: path, SafePaths: p.SafePaths()}
  }
-@@ -129,45 +132,9 @@ func (p *path) GetPathByHash(prefix, name string) string {
+@@ -129,47 +132,14 @@ func (p *path) GetPathByHash(prefix, name string) string {
  	return filepath.Join(p.HomeDir(), prefix, filename)
  }
  
@@ -4562,8 +4548,13 @@ index 0c0906a9..f912cb50 100644
 +func (p *path) ASN() string { return p.GetAssetLocation(ASNName) }
  
  func (p *path) BundleMRS() string {
++	if BundledGeoDir != "" {
++		return P.Join(BundledGeoDir, "BundleMRS.7z")
++	}
  	files, err := os.ReadDir(p.homeDir)
-@@ -196,46 +163,25 @@ func (p *path) Cache() string {
+ 	if err != nil {
+ 		return ""
+@@ -196,46 +166,25 @@ func (p *path) Cache() string {
  	return P.Join(p.homeDir, "cache.db")
  }
  
@@ -5188,7 +5179,7 @@ index 00000000..e09412bc
 +	}
 +}
 diff --git a/dns/resolver.go b/dns/resolver.go
-index f12934b6..cd70d91b 100644
+index e6a25d20..13d76693 100644
 --- a/dns/resolver.go
 +++ b/dns/resolver.go
 @@ -3,6 +3,7 @@ package dns
@@ -5918,56 +5909,8 @@ index 00000000..64f493d7
 +}
 +
 +var ParseNameServer func(servers []string) ([]NameServer, error) // define in config/config.go
-diff --git a/go.mod b/go.mod
-index 6c94b368..60e720d0 100644
---- a/go.mod
-+++ b/go.mod
-@@ -7,7 +7,7 @@ require (
- 	github.com/cilium/ebpf v0.22.1-0.20260724091036-00feb08ae4e5
- 	github.com/coreos/go-iptables v0.8.0
- 	github.com/dlclark/regexp2 v1.12.0
--	github.com/easytier/easytier/easytier-go v0.0.0-20260910071355-3d0c9c3ca5e2
-+	github.com/easytier/easytier/easytier-go v0.0.0-20261111015056-2abb1676b475
- 	github.com/enfein/mieru/v3 v3.39.0
- 	github.com/gobwas/ws v1.4.0
- 	github.com/gofrs/uuid/v5 v5.4.0
-@@ -48,7 +48,7 @@ require (
- 	github.com/metacubex/tailscale v0.0.0-20260821153257-ff0ecd818181
- 	github.com/metacubex/tfo-go v0.0.0-20261026151606-08d83ec08c84
- 	github.com/metacubex/tls v0.1.9
--	github.com/metacubex/utls v1.8.8
-+	github.com/metacubex/utls v1.9.0-alpha.1
- 	github.com/metacubex/wireguard-go v0.0.0-20250820062549-a6cecdd7f57f
- 	github.com/metacubex/zerotier-go v0.0.0-20260813124750-13fa6f45da5f
- 	github.com/mroth/weightedrand/v2 v2.1.0
-diff --git a/go.sum b/go.sum
-index 827f42ac..821a6e1a 100644
---- a/go.sum
-+++ b/go.sum
-@@ -29,8 +29,8 @@ github.com/dlclark/regexp2 v1.12.0 h1:0j4c5qQmnC6XOWNjP3PIXURXN2gWx76rd3KvgdPkCz
- github.com/dlclark/regexp2 v1.12.0/go.mod h1:DHkYz0B9wPfa6wondMfaivmHpzrQ3v9q8cnmRbL6yW8=
- github.com/dunglas/httpsfv v1.0.2 h1:iERDp/YAfnojSDJ7PW3dj1AReJz4MrwbECSSE59JWL0=
- github.com/dunglas/httpsfv v1.0.2/go.mod h1:zID2mqw9mFsnt7YC3vYQ9/cjq30q41W+1AnDwH8TiMg=
--github.com/easytier/easytier/easytier-go v0.0.0-20260910071355-3d0c9c3ca5e2 h1:2/9iRUcMR3QPrT2XFf/i7QV5YoSHPFjkgBM5tP8xbcc=
--github.com/easytier/easytier/easytier-go v0.0.0-20260910071355-3d0c9c3ca5e2/go.mod h1:fCEi5+K2yt+sPDONSWO1uNpOifrwPgFGvm3J0YrFRvk=
-+github.com/easytier/easytier/easytier-go v0.0.0-20261111015056-2abb1676b475 h1:L5C1yfYJyzcX7lCWi6aEX8H/0gBKqnlGcVxaBfQVTY8=
-+github.com/easytier/easytier/easytier-go v0.0.0-20261111015056-2abb1676b475/go.mod h1:fCEi5+K2yt+sPDONSWO1uNpOifrwPgFGvm3J0YrFRvk=
- github.com/enfein/mieru/v3 v3.39.0 h1:22WJN9i7I4FrY1cTAVp5KfKOFm4sWrXVOXhqf5fkdr8=
- github.com/enfein/mieru/v3 v3.39.0/go.mod h1:zJBUCsi5rxyvHM8fjFf+GLaEl4OEjjBXr1s5F6Qd3hM=
- github.com/ericlagergren/aegis v0.0.0-20250325060835-cd0defd64358 h1:kXYqH/sL8dS/FdoFjr12ePjnLPorPo2FsnrHNuXSDyo=
-@@ -193,8 +193,8 @@ github.com/metacubex/tfo-go v0.0.0-20261026151606-08d83ec08c84 h1:mWjqcMU28lJ1+J
- github.com/metacubex/tfo-go v0.0.0-20261026151606-08d83ec08c84/go.mod h1:l9oLnLoEXyGZ5RVLsh7QCC5XsouTUyKk4F2nLm2DHLw=
- github.com/metacubex/tls v0.1.9 h1:pcHJSwFeHNswF96Z5RQW+j5cmwI2AYPdsNumK6JJSls=
- github.com/metacubex/tls v0.1.9/go.mod h1:0XeVdL0cBw+8i5Hqy3lVeP9IyD/LFTq02ExvHM6rzEM=
--github.com/metacubex/utls v1.8.8 h1:7fiMYahL+tT1I/vG1MWidv88r/3A5NnPrurjzApZGyQ=
--github.com/metacubex/utls v1.8.8/go.mod h1:kncGGVhFaoGn5M3pFe3SXhZCzsbCJayNOH4UEqTKTko=
-+github.com/metacubex/utls v1.9.0-alpha.1 h1:0tE4Pi5eoGnhEvS+ZZvVhEpZh5Ugo2nDQM+69g4SFaM=
-+github.com/metacubex/utls v1.9.0-alpha.1/go.mod h1:kncGGVhFaoGn5M3pFe3SXhZCzsbCJayNOH4UEqTKTko=
- github.com/metacubex/wazero v0.0.0-20260628025728-9ae6bdcf2a7d h1:UMFI+kdp0jA8s9tC7oul0pWeTW6s8lnm0dD5PT+RY14=
- github.com/metacubex/wazero v0.0.0-20260628025728-9ae6bdcf2a7d/go.mod h1:p48xp436h1oGfoXuEnVONeDhTW+E2UpY94GAVxA62oI=
- github.com/metacubex/wireguard-go v0.0.0-20250820062549-a6cecdd7f57f h1:FGBPRb1zUabhPhDrlKEjQ9lgIwQ6cHL4x8M9lrERhbk=
 diff --git a/hub/executor/executor.go b/hub/executor/executor.go
-index ec80d92f..ae3e7976 100644
+index 7c41ec2a..23a4e4c6 100644
 --- a/hub/executor/executor.go
 +++ b/hub/executor/executor.go
 @@ -25,7 +25,6 @@ import (
@@ -6023,9 +5966,9 @@ index ec80d92f..ae3e7976 100644
 -	updateListeners(cfg.General, cfg.Listeners, force)
 +	embedctx.ReportStartup(embedctx.StartingListeners, "", 0, 0)
 +	if forVPN {
-+		updateListeners(cfg.General, nil, force)
++		updateListeners(cfg.General, nil, force, true)
 +	} else {
-+		updateListeners(cfg.General, cfg.Listeners, force)
++		updateListeners(cfg.General, cfg.Listeners, force, false)
 +	}
  	updateTun(cfg.General) // tun should not care "force"
  	updateIPTables(cfg)
@@ -6076,7 +6019,7 @@ index ec80d92f..ae3e7976 100644
  }
  
  func initInnerTcp() {
-@@ -168,22 +210,19 @@ func GetGeneral() *config.General {
+@@ -168,28 +210,25 @@ func GetGeneral() *config.General {
  			ASN:     geodata.ASNUrl(),
  			GeoSite: geodata.GeoSiteUrl(),
  		},
@@ -6112,7 +6055,30 @@ index ec80d92f..ae3e7976 100644
  	}
  
  	return general
-@@ -241,30 +280,7 @@ func updateNTP(c *config.NTP) {
+ }
+ 
+-func updateListeners(general *config.General, listeners map[string]C.InboundListener, force bool) {
++func updateListeners(general *config.General, listeners map[string]C.InboundListener, force, forVPN bool) {
+ 	listener.PatchInboundListeners(listeners, tunnel.Tunnel, true)
+ 	if !force {
+ 		return
+@@ -207,7 +246,15 @@ func updateListeners(general *config.General, listeners map[string]C.InboundList
+ 	listener.ReCreateSocks(general.SocksPort, tunnel.Tunnel)
+ 	listener.ReCreateRedir(general.RedirPort, tunnel.Tunnel)
+ 	listener.ReCreateTProxy(general.TProxyPort, tunnel.Tunnel)
++	if !forVPN {
++		listener.ReCreateRedir(general.RedirPort, tunnel.Tunnel)
++		listener.ReCreateTProxy(general.TProxyPort, tunnel.Tunnel)
++	}
+ 	listener.ReCreateMixed(general.MixedPort, tunnel.Tunnel)
++	if forVPN {
++		// VPN listeners start after the host reserves its sockets.
++		return
++	}
+ 	listener.ReCreateShadowSocks(general.ShadowSocksConfig, tunnel.Tunnel)
+ 	listener.ReCreateVmess(general.VmessConfig, tunnel.Tunnel)
+ 	listener.ReCreateTuic(general.TuicServer, tunnel.Tunnel)
+@@ -241,30 +288,7 @@ func updateNTP(c *config.NTP) {
  	}
  }
  
@@ -6144,7 +6110,7 @@ index ec80d92f..ae3e7976 100644
  	if !c.Enable {
  		resolver.DefaultResolver = nil
  		resolver.DefaultHostMapper = nil
-@@ -272,7 +288,7 @@ func updateDNS(c *config.DNS, generalIPv6 bool) (releaseCache func()) {
+@@ -272,7 +296,7 @@ func updateDNS(c *config.DNS, generalIPv6 bool) (releaseCache func()) {
  		resolver.ProxyServerHostResolver = nil
  		resolver.DirectHostResolver = nil
  		dns.ReCreateServer("", nil, nil)
@@ -6153,7 +6119,7 @@ index ec80d92f..ae3e7976 100644
  	}
  
  	ipv6 := c.IPv6 && generalIPv6
-@@ -293,9 +309,6 @@ func updateDNS(c *config.DNS, generalIPv6 bool) (releaseCache func()) {
+@@ -293,9 +317,6 @@ func updateDNS(c *config.DNS, generalIPv6 bool) (releaseCache func()) {
  		CacheAlgorithm:       c.CacheAlgorithm,
  		CacheMaxSize:         c.CacheMaxSize,
  	})
@@ -6161,9 +6127,9 @@ index ec80d92f..ae3e7976 100644
 -	// nameserver-policy whose rule sets are still empty reaches the cache.
 -	r.HoldCache()
  	m := dns.NewEnhancer(dns.EnhancerConfig{
- 		IPv6:          ipv6,
- 		EnhancedMode:  c.EnhancedMode,
-@@ -333,7 +346,6 @@ func updateDNS(c *config.DNS, generalIPv6 bool) (releaseCache func()) {
+ 		IPv6:                 ipv6,
+ 		EnhancedMode:         c.EnhancedMode,
+@@ -334,7 +355,6 @@ func updateDNS(c *config.DNS, generalIPv6 bool) (releaseCache func()) {
  	lc := inbound.NewListenConfig()
  	lc.SetRouteMark(c.ListenRoutingMark)
  	dns.ReCreateServer(c.Listen, lc, s)
@@ -6171,7 +6137,7 @@ index ec80d92f..ae3e7976 100644
  }
  
  func updateHosts(tree *trie.DomainTrie[resolver.HostValue]) {
-@@ -348,16 +360,52 @@ func updateRules(rules []C.Rule, subRules map[string][]C.Rule, ruleProviders map
+@@ -349,16 +369,52 @@ func updateRules(rules []C.Rule, subRules map[string][]C.Rule, ruleProviders map
  	tunnel.UpdateRules(rules, subRules, ruleProviders)
  }
  
@@ -6225,7 +6191,7 @@ index ec80d92f..ae3e7976 100644
  			switch pv.Type() {
  			case P.Proxy:
  				{
-@@ -383,6 +431,7 @@ func loadProvider[T P.Provider](providers map[string]T) {
+@@ -384,6 +440,7 @@ func loadProvider[T P.Provider](providers map[string]T) {
  		}()
  	}
  	wg.Wait()
@@ -6233,7 +6199,7 @@ index ec80d92f..ae3e7976 100644
  }
  
  func updateSniffer(snifferConfig *sniffer.Config) {
-@@ -409,28 +458,20 @@ func updateUpdater(cfg *config.Config) {
+@@ -410,28 +467,20 @@ func updateUpdater(cfg *config.Config) {
  	updater.SetGeoAutoUpdate(general.GeoAutoUpdate)
  	updater.SetGeoUpdateInterval(general.GeoUpdateInterval)
  
@@ -6265,7 +6231,7 @@ index ec80d92f..ae3e7976 100644
  	}
  }
  
-@@ -468,8 +509,6 @@ func updateGeneral(general *config.General, logging bool) {
+@@ -469,8 +518,6 @@ func updateGeneral(general *config.General, logging bool) {
  	geodata.SetGeoSiteUrl(general.GeoXUrl.GeoSite)
  	geodata.SetMmdbUrl(general.GeoXUrl.Mmdb)
  	geodata.SetASNUrl(general.GeoXUrl.ASN)
@@ -6274,7 +6240,7 @@ index ec80d92f..ae3e7976 100644
  	mihomoHttp.SetUA(general.GlobalUA)
  	resource.SetETag(general.ETagSupport)
  }
-@@ -575,23 +614,10 @@ func updateIPTables(cfg *config.Config) {
+@@ -576,23 +623,10 @@ func updateIPTables(cfg *config.Config) {
  	log.Infoln("[IPTABLES] Setting iptables completed")
  }
  
@@ -7044,7 +7010,7 @@ index 00000000..d5536842
 +	render.NoContent(w, r)
 +}
 diff --git a/hub/route/groups.go b/hub/route/groups.go
-index c3975014..7b139c62 100644
+index 16b5802d..769d87be 100644
 --- a/hub/route/groups.go
 +++ b/hub/route/groups.go
 @@ -29,6 +29,9 @@ func groupRouter() http.Handler {
@@ -7054,10 +7020,10 @@ index c3975014..7b139c62 100644
 +		if embedMode {
 +			r.Get("/healthcheck", healthCheckGroup)
 +		}
+ 		r.Get("/decisions", getGroupDecisions)
  	})
  	return r
- }
-@@ -210,4 +213,21 @@ func getAllGroupWeights(w http.ResponseWriter, r *http.Request) {
+@@ -230,4 +233,21 @@ func getAllGroupWeights(w http.ResponseWriter, r *http.Request) {
  		"weights": result,
  		"errors":  errorsMap,
  	})
@@ -9246,7 +9212,7 @@ index 3ae3981d..ac7ab349 100644
  		return nil
  	}
 diff --git a/listener/sing_tun/server.go b/listener/sing_tun/server.go
-index 11df4d38..2c6e470b 100644
+index 0a1cd83d..417eaef0 100644
 --- a/listener/sing_tun/server.go
 +++ b/listener/sing_tun/server.go
 @@ -1,8 +1,8 @@
@@ -9268,7 +9234,7 @@ index 11df4d38..2c6e470b 100644
  	rpTunnel := tunnel.(P.Tunnel)
  	if options.GSOMaxSize == 0 {
  		options.GSOMaxSize = 65536
-@@ -526,11 +526,11 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
+@@ -527,11 +527,11 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
  		return
  	}
  
@@ -10034,10 +10000,10 @@ index 2554fa31..9d241461 100644
 +	return dev, err
  }
 diff --git a/listener/sing_vless/server.go b/listener/sing_vless/server.go
-index f9d6a0b0..ceb77f95 100644
+index ca8a8271..fdb5c3fb 100644
 --- a/listener/sing_vless/server.go
 +++ b/listener/sing_vless/server.go
-@@ -285,7 +285,7 @@ func New(config LC.VlessServer, lc C.InboundListenConfig, tunnel C.Tunnel, addit
+@@ -289,7 +289,7 @@ func New(config LC.VlessServer, lc C.InboundListenConfig, tunnel C.Tunnel, addit
  			for {
  				c, err := l.Accept()
  				if err != nil {
@@ -10047,10 +10013,41 @@ index f9d6a0b0..ceb77f95 100644
  					}
  					continue
 diff --git a/listener/sing_vmess/server.go b/listener/sing_vmess/server.go
-index 156432b9..9c482edb 100644
+index 52aceaf5..882a6319 100644
 --- a/listener/sing_vmess/server.go
 +++ b/listener/sing_vmess/server.go
-@@ -290,7 +290,7 @@ func New(config LC.VmessServer, lc C.InboundListenConfig, tunnel C.Tunnel, addit
+@@ -42,14 +42,14 @@ type Listener struct {
+ 
+ var _listener *Listener
+ 
+-func New(config LC.VmessServer, lc C.InboundListenConfig, tunnel C.Tunnel, additions ...inbound.Addition) (sl *Listener, err error) {
++func New(config LC.VmessServer, lc C.InboundListenConfig, tunnel C.Tunnel, additions ...inbound.Addition) (result *Listener, err error) {
+ 	if len(additions) == 0 {
+ 		additions = []inbound.Addition{
+ 			inbound.WithInName("DEFAULT-VMESS"),
+ 			inbound.WithSpecialRules(""),
+ 		}
+ 		defer func() {
+-			_listener = sl
++			_listener = result
+ 		}()
+ 	}
+ 	h, err := sing.NewListenerHandler(sing.ListenerConfig{
+@@ -90,7 +90,12 @@ func New(config LC.VmessServer, lc C.InboundListenConfig, tunnel C.Tunnel, addit
+ 		return nil, err
+ 	}
+ 
+-	sl = &Listener{false, config, nil, service}
++	sl := &Listener{false, config, nil, service}
++	defer func() {
++		if err != nil {
++			_ = sl.Close()
++		}
++	}()
+ 
+ 	httpServer := http.Server{
+ 		IdleTimeout: 30 * time.Second,
+@@ -294,7 +299,7 @@ func New(config LC.VmessServer, lc C.InboundListenConfig, tunnel C.Tunnel, addit
  			for {
  				c, err := l.Accept()
  				if err != nil {
@@ -10060,7 +10057,7 @@ index 156432b9..9c482edb 100644
  					}
  					continue
 diff --git a/listener/snell/server.go b/listener/snell/server.go
-index 0c68e14f..956fd6fe 100644
+index e5a7be0c..4262ae8d 100644
 --- a/listener/snell/server.go
 +++ b/listener/snell/server.go
 @@ -128,7 +128,7 @@ func New(config LC.SnellServer, lc C.InboundListenConfig, tunnel C.Tunnel, addit
@@ -10213,10 +10210,10 @@ index 0e9371a8..34854ec3 100644
  				}
  				continue
 diff --git a/listener/trojan/server.go b/listener/trojan/server.go
-index ff2fbd72..7440f06a 100644
+index a0f0e31c..2c7c2439 100644
 --- a/listener/trojan/server.go
 +++ b/listener/trojan/server.go
-@@ -225,7 +225,7 @@ func New(config LC.TrojanServer, lc C.InboundListenConfig, tunnel C.Tunnel, addi
+@@ -229,7 +229,7 @@ func New(config LC.TrojanServer, lc C.InboundListenConfig, tunnel C.Tunnel, addi
  			for {
  				c, err := l.Accept()
  				if err != nil {
@@ -10225,6 +10222,62 @@ index ff2fbd72..7440f06a 100644
  						break
  					}
  					continue
+diff --git a/listener/tuic/server.go b/listener/tuic/server.go
+index eb9469a5..ebcadd61 100644
+--- a/listener/tuic/server.go
++++ b/listener/tuic/server.go
+@@ -27,13 +27,12 @@ import (
+ const ServerMaxIncomingStreams = (1 << 32) - 1
+ 
+ type Listener struct {
+-	closed       bool
+ 	config       LC.TuicServer
+ 	udpListeners []net.PacketConn
+ 	servers      []*tuic.Server
+ }
+ 
+-func New(config LC.TuicServer, lc C.InboundListenConfig, tunnel C.Tunnel, additions ...inbound.Addition) (*Listener, error) {
++func New(config LC.TuicServer, lc C.InboundListenConfig, tunnel C.Tunnel, additions ...inbound.Addition) (_ *Listener, err error) {
+ 	if len(additions) == 0 {
+ 		additions = []inbound.Addition{
+ 			inbound.WithInName("DEFAULT-TUIC"),
+@@ -173,7 +172,12 @@ func New(config LC.TuicServer, lc C.InboundListenConfig, tunnel C.Tunnel, additi
+ 		option.Users = users
+ 	}
+ 
+-	sl := &Listener{false, config, nil, nil}
++	sl := &Listener{config: config}
++	defer func() {
++		if err != nil {
++			_ = sl.Close()
++		}
++	}()
+ 
+ 	for _, addr := range strings.Split(config.Listen, ",") {
+ 		addr := addr
+@@ -197,21 +201,13 @@ func New(config LC.TuicServer, lc C.InboundListenConfig, tunnel C.Tunnel, additi
+ 
+ 		sl.servers = append(sl.servers, server)
+ 
+-		go func() {
+-			err := server.Serve()
+-			if err != nil {
+-				if sl.closed {
+-					return
+-				}
+-			}
+-		}()
++		go func() { _ = server.Serve() }()
+ 	}
+ 
+ 	return sl, nil
+ }
+ 
+ func (l *Listener) Close() error {
+-	l.closed = true
+ 	var retErr error
+ 	for _, lis := range l.servers {
+ 		err := lis.Close()
 diff --git a/listener/tunnel/packet.go b/listener/tunnel/packet.go
 index e8bb95ac..58df30cb 100644
 --- a/listener/tunnel/packet.go
@@ -10606,17 +10659,10 @@ index 00000000..2d311094
 +	}
 +}
 diff --git a/tunnel/statistic/manager.go b/tunnel/statistic/manager.go
-index f84cab43..8dd6bb39 100644
+index 1d48aa71..07f7cf8f 100644
 --- a/tunnel/statistic/manager.go
 +++ b/tunnel/statistic/manager.go
-@@ -1,13 +1,14 @@
- package statistic
- 
- import (
--	"context"
- 	"net/netip"
- 	"os"
- 	"sync"
+@@ -8,6 +8,8 @@ import (
  	stdatomic "sync/atomic"
  	"time"
  
@@ -10625,311 +10671,17 @@ index f84cab43..8dd6bb39 100644
  	"github.com/metacubex/mihomo/common/atomic"
  	"github.com/metacubex/mihomo/common/xsync"
  	"github.com/metacubex/mihomo/component/memory"
-@@ -24,86 +25,48 @@ func init() {
- 		uploadTotal:   atomic.NewInt64(0),
- 		downloadTotal: atomic.NewInt64(0),
- 		pid:           int32(os.Getpid()),
--		trafficWake:   make(chan struct{}, 1),
- 	}
- 
--	go DefaultManager.handle(context.Background(), time.Second)
-+	go DefaultManager.handle()
- }
- 
- type Manager struct {
--	connections   xsync.Map[string, Tracker]
--	smartTarget   xsync.Map[string, *xsync.Map[string, bool]]
--	uploadTemp    atomic.Int64
--	downloadTemp  atomic.Int64
--	uploadBlip    atomic.Int64
--	downloadBlip  atomic.Int64
--	uploadTotal   atomic.Int64
--	downloadTotal atomic.Int64
--	pid           int32
--	memory        atomic.Uint64
--	memoryMu      sync.Mutex
--	memoryUpdated time.Time
-+	sampleMu    sync.Mutex
-+	connections xsync.Map[string, Tracker]
-+	smartTarget xsync.Map[string, *xsync.Map[string, bool]]
-+
- 	trafficActive atomic.Bool
- 	trafficWake   chan struct{}
- 
- 	// uploadWait is closed by the next upload once UploadSignal armed it.
--	// uploadArmed lets the write path skip the lock while nobody waits.
- 	uploadArmed  atomic.Bool
- 	uploadWaitMu sync.Mutex
- 	uploadWait   chan struct{}
- 
- 	// Per-source traffic counters, see source.go.
--	sources     xsync.Map[netip.Addr, *sourceCounter]
--	sourceCount stdatomic.Int32
--	sourceSweep stdatomic.Int64
-+	sources       xsync.Map[netip.Addr, *sourceCounter]
-+	sourceCount   stdatomic.Int32
-+	sourceSweep   stdatomic.Int64
-+	uploadTemp    atomic.Int64
-+	downloadTemp  atomic.Int64
-+	uploadBlip    atomic.Int64
-+	downloadBlip  atomic.Int64
-+	uploadTotal   atomic.Int64
-+	downloadTotal atomic.Int64
-+	pid           int32
-+	memory        uint64
- }
- 
+@@ -66,6 +68,10 @@ type Manager struct {
  func (m *Manager) Join(c Tracker) {
  	m.connections.Store(c.ID(), c)
--	m.joinSmartTarget(c)
--	// Bytes counted before tracking began are already stamped; announce them
--	// as an upload of their own, after the connection is visible to Range.
--	if c.Info().LastUpload.Load() != 0 {
--		m.signalUpload()
--	}
--}
--
--// UploadSignal returns a channel closed by the next upload on any tracked
--// connection. Arm it before scanning connections: an upload either lands in the
--// scan or closes the channel, so a waiter that found nothing to do never misses
--// the one that gives it work.
--func (m *Manager) UploadSignal() <-chan struct{} {
--	m.uploadWaitMu.Lock()
--	defer m.uploadWaitMu.Unlock()
--	if m.uploadWait == nil {
--		m.uploadWait = make(chan struct{})
--		m.uploadArmed.Store(true)
+ 	m.joinSmartTarget(c)
 +	// 先登记再检查：停止扫描已经结束时，由迟到的连接自己关闭。
 +	if embedctx.Current().Err() != nil {
 +		_ = c.Close()
- 	}
--	return m.uploadWait
--}
--
--func (m *Manager) noteUpload(stamp *atomic.Int64, n int64) {
--	noteTraffic(stamp, n)
--	if n > 0 {
--		m.signalUpload()
--	}
--}
--
--func (m *Manager) signalUpload() {
--	if !m.uploadArmed.Load() {
--		return
--	}
--	m.uploadWaitMu.Lock()
--	if m.uploadArmed.CompareAndSwap(true, false) {
--		close(m.uploadWait)
--		m.uploadWait = nil
--	}
--	m.uploadWaitMu.Unlock()
- }
- 
- func (m *Manager) Leave(c Tracker) {
- 	m.connections.Delete(c.ID())
--	m.leaveSmartTarget(c)
- }
- 
- func (m *Manager) Get(id string) (c Tracker) {
-@@ -122,17 +85,11 @@ func (m *Manager) Range(f func(c Tracker) bool) {
- func (m *Manager) PushUploaded(size int64) {
- 	m.uploadTemp.Add(size)
- 	m.uploadTotal.Add(size)
--	if size != 0 {
--		m.wakeTraffic()
--	}
- }
- 
- func (m *Manager) PushDownloaded(size int64) {
- 	m.downloadTemp.Add(size)
- 	m.downloadTotal.Add(size)
--	if size != 0 {
--		m.wakeTraffic()
--	}
- }
- 
- func (m *Manager) Now() (up int64, down int64) {
-@@ -145,7 +102,7 @@ func (m *Manager) Total() (up, down int64) {
- 
- func (m *Manager) Memory() uint64 {
- 	m.updateMemory()
--	return m.memory.Load()
-+	return m.memory
- }
- 
- func (m *Manager) Snapshot() *Snapshot {
-@@ -158,91 +115,37 @@ func (m *Manager) Snapshot() *Snapshot {
- 		UploadTotal:   m.uploadTotal.Load(),
- 		DownloadTotal: m.downloadTotal.Load(),
- 		Connections:   connections,
--		Memory:        m.memory.Load(),
--	}
--}
--
--type TrafficSummary struct {
--	DownloadTotal   int64  `json:"downloadTotal"`
--	UploadTotal     int64  `json:"uploadTotal"`
--	ConnectionCount int    `json:"connectionCount"`
--	Memory          uint64 `json:"memory"`
--}
--
--func (m *Manager) Summary() TrafficSummary {
--	return TrafficSummary{
--		DownloadTotal:   m.downloadTotal.Load(),
--		UploadTotal:     m.uploadTotal.Load(),
--		ConnectionCount: m.connections.Size(),
--		Memory:          m.Memory(),
-+		Memory:        m.memory,
- 	}
- }
- 
- func (m *Manager) updateMemory() {
--	m.memoryMu.Lock()
--	defer m.memoryMu.Unlock()
--	// Multiple dashboards share one on-demand sample. No background timer is
--	// needed when nobody is watching, and failed queries are rate limited too.
--	if time.Since(m.memoryUpdated) < time.Second {
--		return
--	}
--	m.memoryUpdated = time.Now()
- 	stat, err := memory.GetMemoryInfo(m.pid)
- 	if err != nil {
- 		return
- 	}
--	m.memory.Store(stat.RSS)
-+	m.memory = stat.RSS
- }
- 
- func (m *Manager) ResetStatistic() {
-+	m.sampleMu.Lock()
-+	defer m.sampleMu.Unlock()
- 	m.uploadTemp.Store(0)
- 	m.uploadBlip.Store(0)
- 	m.uploadTotal.Store(0)
- 	m.downloadTemp.Store(0)
- 	m.downloadBlip.Store(0)
- 	m.downloadTotal.Store(0)
--	m.resetSources()
- }
- 
--func (m *Manager) wakeTraffic() {
--	if m.trafficWake != nil && !m.trafficActive.Load() && m.trafficActive.CompareAndSwap(false, true) {
--		select {
--		case m.trafficWake <- struct{}{}:
--		default:
--		}
--	}
--}
-+func (m *Manager) handle() {
-+	ticker := time.NewTicker(time.Second)
- 
--func (m *Manager) handle(ctx context.Context, interval time.Duration) {
--	timer := time.NewTimer(interval)
--	timer.Stop()
--	defer timer.Stop()
--	var tick <-chan time.Time
--	for {
--		select {
--		case <-ctx.Done():
--			return
--		case <-m.trafficWake:
--			if tick == nil {
--				timer.Reset(interval)
--				tick = timer.C
--			}
--		case <-tick:
--			up, down := m.uploadTemp.Swap(0), m.downloadTemp.Swap(0)
--			m.uploadBlip.Store(up)
--			m.downloadBlip.Store(down)
--			if up != 0 || down != 0 {
--				timer.Reset(interval)
--				continue
--			}
--			// Publish dormancy before checking for traffic that raced the
--			// swaps. A writer either wakes us itself or is caught here.
--			tick = nil
--			m.trafficActive.Store(false)
--			if m.uploadTemp.Load() != 0 || m.downloadTemp.Load() != 0 {
--				m.wakeTraffic()
--			}
--		}
-+	for range ticker.C {
-+		m.sampleMu.Lock()
-+		m.uploadBlip.Store(m.uploadTemp.Swap(0))
-+		m.downloadBlip.Store(m.downloadTemp.Swap(0))
-+		m.sampleMu.Unlock()
- 	}
- }
- 
-@@ -253,6 +156,57 @@ type Snapshot struct {
- 	Memory        uint64         `json:"memory"`
- }
- 
-+func (m *Manager) noteUpload(stamp *atomic.Int64, n int64) {
-+	noteTraffic(stamp, n)
-+	if n > 0 {
-+		m.signalUpload()
 +	}
-+}
-+
-+func (m *Manager) signalUpload() {
-+	if !m.uploadArmed.Load() {
-+		return
-+	}
-+	m.uploadWaitMu.Lock()
-+	if m.uploadArmed.CompareAndSwap(true, false) {
-+		close(m.uploadWait)
-+		m.uploadWait = nil
-+	}
-+	m.uploadWaitMu.Unlock()
-+}
-+
-+// UploadSignal returns a channel closed by the next upload on any tracked
-+// connection. Arm it before scanning connections: an upload either lands in the
-+// scan or closes the channel, so a waiter that found nothing to do never misses
-+// the one that gives it work.
-+func (m *Manager) UploadSignal() <-chan struct{} {
-+	m.uploadWaitMu.Lock()
-+	defer m.uploadWaitMu.Unlock()
-+	if m.uploadWait == nil {
-+		m.uploadWait = make(chan struct{})
-+		m.uploadArmed.Store(true)
-+	}
-+	return m.uploadWait
-+}
-+
-+func (m *Manager) Summary() TrafficSummary {
-+	return TrafficSummary{
-+		DownloadTotal:   m.downloadTotal.Load(),
-+		UploadTotal:     m.uploadTotal.Load(),
-+		ConnectionCount: m.connections.Size(),
-+		Memory:          m.Memory(),
-+	}
-+}
-+
-+func (m *Manager) wakeTraffic() {
-+	if m.trafficWake != nil && !m.trafficActive.Load() && m.trafficActive.CompareAndSwap(false, true) {
-+		select {
-+		case m.trafficWake <- struct{}{}:
-+		default:
-+		}
-+	}
-+}
-+
- func (m *Manager) joinSmartTarget(c Tracker) {
- 	info := c.Info()
- 	target := info.Metadata.SmartTarget
-@@ -298,3 +252,10 @@ func (m *Manager) RangeSmartTarget(target string, fn func(id string) bool) {
- 		})
- 	}
- }
-+
-+type TrafficSummary struct {
-+	DownloadTotal   int64  `json:"downloadTotal"`
-+	UploadTotal     int64  `json:"uploadTotal"`
-+	ConnectionCount int    `json:"connectionCount"`
-+	Memory          uint64 `json:"memory"`
-+}
+ 	// Bytes counted before tracking began are already stamped; announce them
+ 	// as an upload of their own, after the connection is visible to Range.
+ 	if c.Info().LastUpload.Load() != 0 {
 diff --git a/tunnel/statistic/manager.go.orig b/tunnel/statistic/manager.go.orig
 new file mode 100644
 index 00000000..5b686839
@@ -11239,7 +10991,7 @@ index 00000000..5b686839
 +	}
 +}
 diff --git a/tunnel/tunnel.go b/tunnel/tunnel.go
-index 40b6a4c6..82b63a89 100644
+index c1d4e6b6..d5517fc2 100644
 --- a/tunnel/tunnel.go
 +++ b/tunnel/tunnel.go
 @@ -4,6 +4,7 @@ import (
@@ -11314,7 +11066,7 @@ index 40b6a4c6..82b63a89 100644
  		packet.Drop()
  	}
  }
-@@ -396,7 +415,7 @@ func resolveMetadata(metadata *C.Metadata) (proxy C.Proxy, rule C.Rule, decidedM
+@@ -403,7 +422,7 @@ func resolveMetadata(metadata *C.Metadata) (proxy C.Proxy, rule C.Rule, decidedM
  	helper := C.RuleMatchHelper{
  		ResolveIP: func() {
  			if !resolved && metadata.Host != "" && !metadata.Resolved() {
@@ -11323,7 +11075,7 @@ index 40b6a4c6..82b63a89 100644
  				defer cancel()
  				ip, err := resolver.ResolveIP(ctx, metadata.Host)
  				if err != nil {
-@@ -479,9 +498,10 @@ func resolveMetadata(metadata *C.Metadata) (proxy C.Proxy, rule C.Rule, decidedM
+@@ -486,9 +505,10 @@ func resolveMetadata(metadata *C.Metadata) (proxy C.Proxy, rule C.Rule, decidedM
  }
  
  // processUDP starts a loop to handle udp packet
@@ -11337,7 +11089,7 @@ index 40b6a4c6..82b63a89 100644
  	}
  }
  
-@@ -532,7 +552,7 @@ func handleUDPConn(packet C.PacketAdapter) {
+@@ -539,7 +559,7 @@ func handleUDPConn(packet C.PacketAdapter) {
  			}
  
  			dialMetadata := metadata.Pure()
@@ -11346,7 +11098,7 @@ index 40b6a4c6..82b63a89 100644
  			defer cancel()
  			rawPc, err := retry(ctx, func(ctx context.Context) (C.PacketConn, error) {
  				return proxy.ListenPacketContext(ctx, dialMetadata)
-@@ -556,11 +576,30 @@ func handleUDPConn(packet C.PacketAdapter) {
+@@ -563,11 +583,30 @@ func handleUDPConn(packet C.PacketAdapter) {
  			oAddrPort := dialMetadata.AddrPort()
  			writeBackProxy := nat.NewWriteBackProxy(packet)
  
@@ -11378,7 +11130,7 @@ index 40b6a4c6..82b63a89 100644
  			pc, proxy, err := dial()
  			if err != nil {
  				sender.Close()
-@@ -645,7 +684,7 @@ func handleTCPConn(connCtx C.ConnContext) {
+@@ -652,7 +691,7 @@ func handleTCPConn(connCtx C.ConnContext) {
  	var peekBytes []byte
  	var peekLen int
  
@@ -11387,7 +11139,7 @@ index 40b6a4c6..82b63a89 100644
  	defer cancel()
  	remoteConn, err := retry(ctx, func(ctx context.Context) (remoteConn C.Conn, err error) {
  		remoteConn, err = proxy.DialContext(ctx, dialMetadata)
-@@ -666,6 +705,9 @@ func handleTCPConn(connCtx C.ConnContext) {
+@@ -673,6 +712,9 @@ func handleTCPConn(connCtx C.ConnContext) {
  					remoteConn = nil
  				}
  			}()
@@ -11397,7 +11149,7 @@ index 40b6a4c6..82b63a89 100644
  			peekMutex.Lock()
  			defer peekMutex.Unlock()
  			peekBytes, _ = conn.Peek(conn.Buffered())
-@@ -795,7 +837,7 @@ func match(metadata *C.Metadata, helper C.RuleMatchHelper) (C.Proxy, C.Rule, err
+@@ -802,7 +844,7 @@ func match(metadata *C.Metadata, helper C.RuleMatchHelper) (C.Proxy, C.Rule, err
  				return rematchProxy, rematchRule, nil
  			}
  			rematchChain = append(rematchChain, rematchProxy.Name())
